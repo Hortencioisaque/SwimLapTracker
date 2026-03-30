@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Swimming Progress Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: #f3f6fa;
+      color: #333;
+      margin: 0;
+      padding: 2rem;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1200px;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+      padding: 2rem;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 1.5rem;
+    }
+
+    form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+      align-items: end;
+    }
+
+    label {
+      display: block;
+      font-weight: bold;
+      margin-bottom: 0.3rem;
+    }
+
+    input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 1rem;
+    }
+
+    button {
+      background-color: #0077b6;
+      color: white;
+      border: none;
+      padding: 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: background 0.2s;
+    }
+
+    button:hover {
+      background-color: #005f8e;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    thead {
+      background: #0077b6;
+      color: white;
+    }
+
+    th, td {
+      padding: 12px 10px;
+      border-bottom: 1px solid #ddd;
+    }
+
+    tbody tr:hover {
+      background-color: #eaf6ff;
+      transition: background 0.2s ease-in;
+    }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 2rem;
+      margin-top: 2rem;
+    }
+
+    .chart-card {
+      background: #f9fcff;
+      border-radius: 12px;
+      padding: 1.5rem;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+      text-align: center;
+    }
+
+    .chart-card h3 {
+      margin-bottom: 1rem;
+      color: #0077b6;
+    }
+
+    .chart-filter-row {
+      margin: 1rem 0;
+      text-align: right;
+    }
+
+    
+
+  
+
+.chart-scroll {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 6px;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Make canvas a block and allow minimum width */
+.chart-scroll canvas {
+  display: block;
+  min-width: 600px; /* fallback width */
+  height: 350px !important;
+}
+    @media (max-width: 800px) {
+      .charts-grid {
+        grid-template-columns: 1fr;
+      }
+      canvas {
+        height: 300px !important;
+      }
+    }
+
+    @media (max-width: 600px) {
+      form {
+        grid-template-columns: 1fr;
+      }
+
+      table, thead, tbody, th, td, tr {
+        display: block;
+      }
+
+      thead {
+        display: none;
+      }
+
+      tr {
+        background: white;
+        margin-bottom: 1rem;
+        border-radius: 8px;
+        box-shadow: 0 1px 5px rgba(0, 0, 0, 0.1);
+      }
+
+      td {
+        text-align: right;
+        padding: 10px;
+        position: relative;
+      }
+
+      td::before {
+        content: attr(data-label);
+        position: absolute;
+        left: 10px;
+        text-align: left;
+        font-weight: bold;
+        color: #0077b6;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🏊‍♂️ Swimming Progress Tracker</h1>
+
+    <form id="swimForm">
+      <div>
+        <label for="date">Date</label>
+        <input type="date" id="date" required>
+      </div>
+
+      <div>
+        <label for="totalTime">Total Time (mm:ss)</label>
+        <input type="text" id="totalTime" placeholder="45:32" required>
+      </div>
+
+      <div>
+        <label for="distance">Distance (m)</label>
+        <input type="number" id="distance" placeholder="e.g. 2400" required>
+      </div>
+
+      <button type="submit">Add Entry</button>
+    </form>
+
+    <div class="chart-filter-row">
+      <button type="button" id="toggleSlowEntriesBtn">Hide very slow entries</button>
+    </div>
+	
+	<!--charts -->
+	    <div class="charts-grid">
+  <div class="chart-card">
+    <h3>100m Pace</h3>
+    <div class="chart-scroll"><canvas id="chart100Bar"></canvas></div>
+  </div>
+
+  <div class="chart-card">
+    <h3>250m Pace</h3>
+    <div class="chart-scroll"><canvas id="chart250Bar"></canvas></div>
+  </div>
+
+  <div class="chart-card">
+    <h3>500m Pace</h3>
+    <div class="chart-scroll"><canvas id="chart500Bar"></canvas></div>
+  </div>
+
+  <div class="chart-card">
+    <h3>1000m Pace</h3>
+    <div class="chart-scroll"><canvas id="chart1000Bar"></canvas></div>
+  </div>
+</div>
+	
+	<!-- entries -->
+
+    <table id="swimTable">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Total Time</th>
+          <th>Time / 100m</th>
+          <th>Distance (m)</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+      </tbody>
+    </table>
+
+
+  </div>
+
+<script>
+const form = document.getElementById('swimForm');
+const tableBody = document.querySelector('#swimTable tbody');
+const toggleSlowEntriesBtn = document.getElementById('toggleSlowEntriesBtn');
+
+function timeToSeconds(timeStr) {
+  const parts = timeStr.split(':').map(Number).reverse();
+  const seconds = parts[0] || 0;
+  const minutes = parts[1] || 0;
+  const hours = parts[2] || 0;
+  return hours * 3600 + minutes * 60 + seconds;
+}
+
+function secondsToTime(sec) {
+  const m = Math.floor(sec / 60);
+  const s = Math.round(sec % 60);
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+let charts = {};
+let allEntries = [];
+let hideSlowEntries = false;
+
+const paceThresholds = {
+  100: timeToSeconds('2:00'),
+  250: timeToSeconds('5:30'),
+  500: timeToSeconds('9:30'),
+  1000: timeToSeconds('19:00')
+};
+
+const chartConfigs = {
+  100: { color: '#0077b6' },
+  250: { color: '#00b4d8' },
+  500: { color: '#48cae4' },
+  1000: { color: '#90e0ef' }
+};
+
+function isSlowEntry(row) {
+  const totalSeconds = timeToSeconds(row.total_time);
+  const swimDistance = parseInt(row.distance, 10);
+
+  return Object.keys(paceThresholds).some(key => {
+    const targetDistance = parseInt(key, 10);
+    if (swimDistance < targetDistance) return false;
+
+    const paceForTarget = (totalSeconds / swimDistance) * targetDistance;
+    return paceForTarget > paceThresholds[key];
+  });
+}
+
+function getVisibleEntries() {
+  if (!hideSlowEntries) return allEntries;
+  return allEntries.filter(row => !isSlowEntry(row));
+}
+
+function renderVisibleData() {
+  const visibleEntries = getVisibleEntries();
+  renderTable(visibleEntries);
+  renderCharts(visibleEntries);
+}
+
+function updateSlowEntriesButtonText() {
+  toggleSlowEntriesBtn.textContent = hideSlowEntries
+    ? 'Show all entries'
+    : 'Hide slow entries';
+}
+
+async function loadData() {
+  try {
+    const res = await fetch('get_swims.php');
+    const data = await res.json();
+    if (data.error) {
+      alert('Error loading data: ' + data.error);
+      return;
+    }
+    allEntries = data;
+    renderVisibleData();
+  } catch (err) {
+    console.error(err);
+    alert('Failed to load swim data.');
+  }
+}
+
+function renderTable(data) {
+  tableBody.innerHTML = '';
+
+  data.forEach(row => {
+    const totalSeconds = timeToSeconds(row.total_time);
+    const distance = parseInt(row.distance, 10);
+    const pacePer100 = totalSeconds / (distance / 100);
+    const paceFormatted = secondsToTime(pacePer100);
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td data-label="Date">${row.date}</td>
+      <td data-label="Total Time">${row.total_time}</td>
+      <td data-label="Time / 100m">${paceFormatted}</td>
+      <td data-label="Distance (m)">${distance}</td>
+      <td data-label="Actions">
+        <button class="edit-btn" data-id="${row.id}">Edit</button>
+        <button class="delete-btn" data-id="${row.id}">Delete</button>
+      </td>
+    `;
+
+    tableBody.appendChild(tr);
+
+    tr.querySelector('.edit-btn').addEventListener('click', () => {
+      document.getElementById('date').value = row.date;
+      document.getElementById('totalTime').value = row.total_time;
+      document.getElementById('distance').value = row.distance;
+      form.dataset.editingId = row.id;
+    });
+
+    tr.querySelector('.delete-btn').addEventListener('click', async () => {
+      if (!confirm('Are you sure you want to delete this entry?')) return;
+
+      const res = await fetch('delete_swim.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `id=${row.id}`
+      });
+
+      const result = await res.json();
+      if (result.success) {
+        loadData();
+      } else {
+        alert('Failed to delete entry');
+      }
+    });
+  });
+}
+
+function renderCharts(data) {
+  Object.keys(chartConfigs).forEach(key => {
+    const distanceKey = parseInt(key, 10);
+    const filteredData = data.filter(r => parseInt(r.distance, 10) >= distanceKey);
+
+    const labels = filteredData.map(r => r.date);
+    const paces = filteredData.map(r => {
+      const totalSeconds = timeToSeconds(r.total_time);
+      const swimDistance = parseInt(r.distance, 10);
+      return (totalSeconds / swimDistance) * distanceKey;
+    });
+
+    const barCanvas = document.getElementById(`chart${key}Bar`);
+    if (!barCanvas) return;
+
+    // Calculate width dynamically
+    const wrapperWidth = barCanvas.parentElement.clientWidth;
+const widthPerBar = 85;
+const chartWidth = Math.max(labels.length * widthPerBar, wrapperWidth, 700);
+
+barCanvas.width = chartWidth;
+barCanvas.height = 350;
+barCanvas.style.width = `${chartWidth}px`;
+barCanvas.style.height = '350px';
+
+    const barCtx = barCanvas.getContext('2d');
+
+    // Destroy previous chart if exists
+    if (charts[key]) charts[key].destroy();
+
+    charts[key] = new Chart(barCtx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          label: `${distanceKey}m pace`,
+          data: paces,
+          borderColor: chartConfigs[key].color,
+          backgroundColor: chartConfigs[key].color + '66',
+          borderWidth: 1,
+          barThickness: 42,
+          maxBarThickness: 56,
+          categoryPercentage: 0.9,
+          barPercentage: 0.95
+        }]
+      },
+      options: {
+        responsive: false, // ✅ important: disable Chart.js auto-resize
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: function(ctx) {
+                return secondsToTime(ctx.parsed.y) + ` for ${distanceKey}m`;
+              }
+            }
+          }
+        },
+        scales: {
+          y: {
+            title: { display: true, text: 'Pace (mm:ss)' },
+            beginAtZero: false,
+            ticks: {
+              count: 10,
+              callback: function(value) {
+                return secondsToTime(value);
+              }
+            }
+          },
+          x: {
+            title: { display: true, text: 'Date' }
+          }
+        }
+      }
+    });
+  });
+}
+
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+
+  const date = document.getElementById('date').value;
+  const total_time = document.getElementById('totalTime').value;
+  const distance = document.getElementById('distance').value;
+  const isEditing = form.dataset.editingId;
+
+  const url = isEditing ? 'update_swim.php' : 'add_swim.php';
+  const body = isEditing
+    ? `id=${isEditing}&date=${date}&total_time=${total_time}&distance=${distance}`
+    : `date=${date}&total_time=${total_time}&distance=${distance}`;
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body
+  });
+
+  const result = await res.json();
+  if (result.success) {
+    loadData();
+    form.reset();
+    delete form.dataset.editingId;
+  } else {
+    alert('Error saving entry');
+  }
+});
+
+const totalTimeInput = document.getElementById('totalTime');
+totalTimeInput.addEventListener('input', e => {
+  e.target.value = e.target.value.replace(/\./g, ':');
+});
+
+toggleSlowEntriesBtn.addEventListener('click', () => {
+  hideSlowEntries = !hideSlowEntries;
+  updateSlowEntriesButtonText();
+  renderVisibleData();
+});
+
+updateSlowEntriesButtonText();
+
+loadData();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Swimming Progress Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: #f3f6fa;
+      color: #333;
+      margin: 0;
+      padding: 2rem;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 900px;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+      padding: 2rem;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 1.5rem;
+    }
+
+    form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+      align-items: end;
+    }
+
+    label {
+      display: block;
+      font-weight: bold;
+      margin-bottom: 0.3rem;
+    }
+
+    input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 1rem;
+    }
+
+    button {
+      background-color: #0077b6;
+      color: white;
+      border: none;
+      padding: 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: background 0.2s;
+    }
+
+    button:hover {
+      background-color: #005f8e;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    thead {
+      background: #0077b6;
+      color: white;
+    }
+
+    th, td {
+      padding: 12px 10px;
+      border-bottom: 1px solid #ddd;
+    }
+
+    tbody tr:hover {
+      background-color: #eaf6ff;
+      transition: background 0.2s ease-in;
+    }
+
+    /* Charts stacked vertically */
+    .charts-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 2rem;
+      margin-top: 2rem;
+    }
+
+    .chart-card {
+      background: #f9fcff;
+      border-radius: 12px;
+      padding: 1.5rem;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+      text-align: center;
+    }
+
+    .chart-card h3 {
+      margin-bottom: 1rem;
+      color: #0077b6;
+    }
+
+    canvas {
+      width: 100% !important;
+      height: 350px !important;
+    }
+
+    @media (max-width: 600px) {
+      form {
+        grid-template-columns: 1fr;
+      }
+
+      table, thead, tbody, th, td, tr {
+        display: block;
+      }
+
+      thead {
+        display: none;
+      }
+
+      tr {
+        background: white;
+        margin-bottom: 1rem;
+        border-radius: 8px;
+        box-shadow: 0 1px 5px rgba(0, 0, 0, 0.1);
+      }
+
+      td {
+        text-align: right;
+        padding: 10px;
+        position: relative;
+      }
+
+      td::before {
+        content: attr(data-label);
+        position: absolute;
+        left: 10px;
+        text-align: left;
+        font-weight: bold;
+        color: #0077b6;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🏊‍♂️ Swimming Progress Tracker</h1>
+
+    <form id="swimForm">
+      <div>
+        <label for="date">Date</label>
+        <input type="date" id="date" required>
+      </div>
+
+      <div>
+        <label for="totalTime">Total Time (mm:ss)</label>
+        <input type="text" id="totalTime" placeholder="45:32" required>
+      </div>
+
+      <div>
+        <label for="distance">Distance (m)</label>
+        <input type="number" id="distance" placeholder="e.g. 2400" required>
+      </div>
+
+      <button type="submit">Add Entry</button>
+    </form>
+
+    <table id="swimTable">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Total Time</th>
+          <th>Time / 100m</th>
+          <th>Distance (m)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>2025-11-01</td>
+          <td>45:32</td>
+          <td>1:55</td>
+          <td>2400</td>
+        </tr>
+        <tr>
+          <td>2025-11-02</td>
+          <td>38:10</td>
+          <td>1:49</td>
+          <td>2100</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="charts-grid">
+      <div class="chart-card">
+        <h3>100m Pace</h3>
+        <canvas id="chart100"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>250m Pace</h3>
+        <canvas id="chart250"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>500m Pace</h3>
+        <canvas id="chart500"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>1000m Pace</h3>
+        <canvas id="chart1000"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('swimForm');
+    const tableBody = document.querySelector('#swimTable tbody');
+
+    function timeToSeconds(timeStr) {
+      const [m, s] = timeStr.split(':').map(Number);
+      return m * 60 + (s || 0);
+    }
+
+    function secondsToTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.round(sec % 60);
+      return `${m}:${s.toString().padStart(2, '0')}`;
+    }
+
+    const labels = Array.from(tableBody.querySelectorAll('tr td:first-child')).map(td => td.textContent);
+    const paces = Array.from(tableBody.querySelectorAll('tr td:nth-child(3)')).map(td => timeToSeconds(td.textContent));
+
+    const chartConfigs = {
+      100: { color: '#0077b6' },
+      250: { color: '#00b4d8' },
+      500: { color: '#48cae4' },
+      1000: { color: '#90e0ef' }
+    };
+
+    const charts = {};
+
+    Object.keys(chartConfigs).forEach((key) => {
+      const ctx = document.getElementById(`chart${key}`).getContext('2d');
+      charts[key] = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: [...labels],
+          datasets: [{
+            label: `${key}m pace`,
+            data: [...paces],
+            borderColor: chartConfigs[key].color,
+            backgroundColor: chartConfigs[key].color + '33',
+            tension: 0.3,
+            fill: true,
+            pointBackgroundColor: chartConfigs[key].color,
+          }]
+        },
+        options: {
+          plugins: { 
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${secondsToTime(ctx.parsed.y)} per 100m`
+              }
+            }
+          },
+          scales: {
+            y: {
+              title: { display: true, text: 'Seconds per 100m' },
+              beginAtZero: false
+            },
+            x: {
+              title: { display: true, text: 'Date' }
+            }
+          }
+        }
+      });
+    });
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+
+      const date = document.getElementById('date').value;
+      const totalTime = document.getElementById('totalTime').value;
+      const distance = parseFloat(document.getElementById('distance').value);
+
+      if (!date || !totalTime || !distance) return;
+
+      const totalSeconds = timeToSeconds(totalTime);
+      const pacePer100 = totalSeconds / (distance / 100);
+      const paceFormatted = secondsToTime(pacePer100);
+
+      const newRow = document.createElement('tr');
+      newRow.innerHTML = `
+        <td data-label="Date">${date}</td>
+        <td data-label="Total Time">${totalTime}</td>
+        <td data-label="Time / 100m">${paceFormatted}</td>
+        <td data-label="Distance (m)">${distance}</td>
+      `;
+      tableBody.appendChild(newRow);
+
+      Object.keys(charts).forEach((key) => {
+        const chart = charts[key];
+        chart.data.labels.push(date);
+        const modifier = 1 + (parseInt(key) / 2000);
+        chart.data.datasets[0].data.push(pacePer100 * modifier);
+        chart.update();
+      });
+
+      form.reset();
+    });
+  </script>
+</body>
+</html>
